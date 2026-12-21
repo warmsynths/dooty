@@ -82,6 +82,21 @@ app.post('/api/auth/signin', async (c) => {
   }
 });
 
+app.post('/api/auth/refresh', async (c) => {
+  try {
+    const body = await c.req.json<{ refreshToken: string }>();
+    if (!body.refreshToken) {
+      return c.json({ error: 'Missing refresh token' }, 400);
+    }
+    const service = new DataService(c.env);
+    const session = await service.refreshSession(body.refreshToken);
+    return c.json(session, 200);
+  } catch (err: any) {
+    console.error('Error in refresh:', err);
+    return c.json({ error: err.message || 'Unable to refresh session' }, 401);
+  }
+});
+
 app.get('/api/auth/me', async (c) => {
   try {
     const authHeader = c.req.header('Authorization');

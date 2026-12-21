@@ -57,6 +57,7 @@ export interface SignInDTO {
 export interface AuthSessionResponse {
     user: AuthUser;
     token: string;
+    refreshToken?: string;
     activeHousehold: Household | null;
     households: Household[];
 }

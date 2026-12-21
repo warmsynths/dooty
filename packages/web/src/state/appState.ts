@@ -1131,15 +1131,19 @@ class AppStateManager {
           const hash = window.location.hash.substring(1);
           const hashParams = new URLSearchParams(hash);
           const accessToken = hashParams.get('access_token');
+          const hashRefreshToken = hashParams.get('refresh_token');
           if (accessToken) {
             localStorage.setItem('dooty_auth_token', accessToken);
+            if (hashRefreshToken) localStorage.setItem('dooty_refresh_token', hashRefreshToken);
             window.history.replaceState(null, '', window.location.pathname + window.location.search);
           }
         } else if (window.location.search && window.location.search.includes('access_token=')) {
           const searchParams = new URLSearchParams(window.location.search);
           const accessToken = searchParams.get('access_token');
+          const searchRefreshToken = searchParams.get('refresh_token');
           if (accessToken) {
             localStorage.setItem('dooty_auth_token', accessToken);
+            if (searchRefreshToken) localStorage.setItem('dooty_refresh_token', searchRefreshToken);
             window.history.replaceState(null, '', window.location.pathname);
           }
         }
@@ -1159,8 +1163,34 @@ class AppStateManager {
         } catch (fetchErr: any) {
           console.warn('Network sync for auth session failed, using cached session:', fetchErr);
           if (fetchErr.message?.includes('Unauthorized') || fetchErr.message?.includes('expired')) {
-            this.signOut();
-            return;
+            // The access token (short-lived, ~1hr) has expired — exactly what
+            // happens after the app sits closed overnight or for a while
+            // during the day. Try the long-lived refresh token before kicking
+            // the user back to the login screen.
+            const refreshToken = localStorage.getItem('dooty_refresh_token');
+            if (refreshToken) {
+              try {
+                const refreshed = await ApiClient.refreshSession(refreshToken);
+                localStorage.setItem('dooty_auth_token', refreshed.token);
+                if (refreshed.refreshToken) {
+                  localStorage.setItem('dooty_refresh_token', refreshed.refreshToken);
+                }
+                this.currentUser = refreshed.user;
+                this.userHouseholds = refreshed.households || [];
+                if (refreshed.activeHousehold) {
+                  this.currentHousehold = refreshed.activeHousehold;
+                  localStorage.setItem('dooty_household_id', refreshed.activeHousehold.id);
+                  localStorage.setItem('dooty_household_data', JSON.stringify(refreshed.activeHousehold));
+                }
+              } catch (refreshErr) {
+                console.warn('Session refresh failed, signing out:', refreshErr);
+                this.signOut();
+                return;
+              }
+            } else {
+              this.signOut();
+              return;
+            }
           }
         }
       } else {
@@ -1408,6 +1438,7 @@ class AppStateManager {
 
   signOut() {
     localStorage.removeItem('dooty_auth_token');
+    localStorage.removeItem('dooty_refresh_token');
     localStorage.removeItem('dooty_household_id');
     localStorage.removeItem('dooty_household_data');
     localStorage.removeItem('dooty_pet_id');
@@ -1438,6 +1469,9 @@ class AppStateManager {
       this.userHouseholds = session.households || (session.activeHousehold ? [session.activeHousehold] : []);
       if (session.token) {
         localStorage.setItem('dooty_auth_token', session.token);
+      }
+      if (session.refreshToken) {
+        localStorage.setItem('dooty_refresh_token', session.refreshToken);
       }
       if (session.activeHousehold) {
         localStorage.setItem('dooty_household_id', session.activeHousehold.id);
@@ -1473,6 +1507,9 @@ class AppStateManager {
       this.userHouseholds = session.households || (session.activeHousehold ? [session.activeHousehold] : []);
       if (session.token) {
         localStorage.setItem('dooty_auth_token', session.token);
+      }
+      if (session.refreshToken) {
+        localStorage.setItem('dooty_refresh_token', session.refreshToken);
       }
       if (session.activeHousehold) {
         localStorage.setItem('dooty_household_id', session.activeHousehold.id);
