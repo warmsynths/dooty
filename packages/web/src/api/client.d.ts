@@ -6,6 +6,7 @@ export declare class ApiClient {
     static signUp(dto: SignUpDTO): Promise<AuthSessionResponse>;
     static signIn(dto: SignInDTO): Promise<AuthSessionResponse>;
     static getMe(): Promise<AuthSessionResponse>;
+    static refreshSession(refreshToken: string): Promise<AuthSessionResponse>;
     static joinAuthenticated(code: string, role?: string): Promise<AuthSessionResponse>;
     static claimHousehold(householdId: string, role?: string): Promise<AuthSessionResponse>;
     static createHousehold(data: CreateHouseholdDTO): Promise<Household>;

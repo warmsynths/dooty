@@ -105,6 +105,17 @@ export class ApiClient {
         }
         return res.json();
     }
+    static async refreshSession(refreshToken) {
+        const res = await trackedFetch(`${API_BASE}/auth/refresh`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ refreshToken }),
+        });
+        if (!res.ok) {
+            throw new Error('Unable to refresh session');
+        }
+        return res.json();
+    }
     static async joinAuthenticated(code, role) {
         const res = await trackedFetch(`${API_BASE}/households/join-authenticated`, {
             method: 'POST',

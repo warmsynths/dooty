@@ -159,6 +159,7 @@ export class DataService {
 
     const userId = authData.user.id;
     const token = authData.session?.access_token || authData.user.id;
+    const refreshToken = authData.session?.refresh_token;
     const user: AuthUser = {
       id: userId,
       email: authData.user.email || dto.email,
@@ -195,6 +196,7 @@ export class DataService {
       return {
         user,
         token,
+        refreshToken,
         activeHousehold: fullHousehold,
         households: fullHousehold ? [fullHousehold] : [],
       };
@@ -249,6 +251,7 @@ export class DataService {
       return {
         user,
         token,
+        refreshToken,
         activeHousehold: fullHousehold,
         households: fullHousehold ? [fullHousehold] : [],
       };
@@ -296,6 +299,7 @@ export class DataService {
     return {
       user,
       token,
+      refreshToken,
       activeHousehold: fullHousehold,
       households: fullHousehold ? [fullHousehold] : [],
     };
@@ -328,6 +332,7 @@ export class DataService {
 
     const userId = authData.user.id;
     const token = authData.session?.access_token || userId;
+    const refreshToken = authData.session?.refresh_token;
     const user: AuthUser = {
       id: userId,
       email: authData.user.email || dto.email,
@@ -350,8 +355,28 @@ export class DataService {
     return {
       user,
       token,
+      refreshToken,
       activeHousehold: households[0] || null,
       households,
+    };
+  }
+
+  async refreshSession(refreshToken: string): Promise<AuthSessionResponse> {
+    const supabase = getSupabaseClient(this.env);
+    if (!supabase) {
+      return this.getMe(refreshToken);
+    }
+
+    const { data, error } = await supabase.auth.refreshSession({ refresh_token: refreshToken });
+    if (error || !data.session) {
+      throw new Error(error?.message || 'Unable to refresh session');
+    }
+
+    const session = await this.getMe(data.session.access_token);
+    return {
+      ...session,
+      token: data.session.access_token,
+      refreshToken: data.session.refresh_token,
     };
   }
 
